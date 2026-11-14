@@ -235,6 +235,7 @@ public sealed class BountyAddon : GwrpAddon, IServerEvents
 | `OnRankChanged( old, new )` | `OnRankChanged( pawn, old, new )` | Promoted, demoted or moved (rank ids) |
 | `OnCreditsChanged( old, new )` | `OnCreditsChanged( pawn, old, new )` | Their credits changed, by any means |
 | `OnCharacterChanged()` | `OnCharacterChanged( pawn )` | Switched to another of their characters |
+| | `OnCharacterNamed( steamId, lifeId, oldName, newName, reason )` | A character got a name: made, or renamed by its player, an admin or an addon (`NameReason`); the player may be offline |
 | `OnSeatEntered( vehicle, seat )` | `OnSeatEntered( pawn, vehicle, seat )` | Got in a vehicle |
 | `OnSeatLeft( vehicle )` | `OnSeatLeft( pawn, vehicle )` | Got out, or was put out |
 | | `OnPlayerJoined( connection )` | Connected, before picking a character |
@@ -881,11 +882,54 @@ public sealed class SafeZones : IDamageRules
 | `IRespawnRules` | host | `AdjustRespawnDelay( pawn, seconds )`, `AllowRespawn( pawn, out waitingFor )` (hold a downed player until a medic comes; their screen shows `waitingFor`), `ChooseSpawn( pawn, chosen, afterDeath )` (a cell, a medbay) |
 | `IJobRules` | host and the job menu | `CanTakeJob( pawn, job, out reason )`: a locked job card shows the reason |
 | `IRankRules` | host | `CanSetRank( actor, target, rank, out reason )` for promotions, demotions and sets; `CanStartTraining( trainer, target, training, regimentId, out reason )` |
-| `INameRules` | host and the character screen | `NormalizeName( name )`; `IsValidName( name, out error )`: null leaves it to the gamemode, false refuses, true allows a name its rules wouldn't (brackets, say; 32 characters at most) |
+| `INameRules` | host and the character screen | `IsValidName( name, out error )`: null leaves it to the gamemode, false refuses, true allows a name its rules wouldn't (brackets, say; 32 characters at most); `AssignName( NameRequest )` (host): the name actually saved; `NameHint`, `PreviewName( typed, currentName )`: what the character screen says. See [Character names](#character-names) |
 | `IShopRules` | host and the shop screen | `CanBuy`, `AdjustPrice`, and your own currency: `HandlesPayment` for an entry, then `CanAfford`, `PriceLabel` ("1 token"), `TakePayment`, `Refund`; `OnBought` after |
 
 Rules asked on players' games as well as the host (jobs, names, shops)
 should read synced state, or answer yes on a client and decide on the host.
+
+### Character names
+
+An addon can take over how characters are named: a number in front of
+every name, a rank's prefix, a format of its own. `IsValidName` checks what
+the player types, on their screen as they type and again on the host.
+`AssignName` runs on the host only, at the moment a name is saved, and knows
+whose name it is: change `request.Name` to save something else, or
+`request.Refuse( why )`.
+
+```csharp
+public sealed class Callsigns : INameRules
+{
+	public void AssignName( NameRequest request )
+	{
+		// Keep the callsign a character already has; a new one gets the next free number.
+		var callsign = request.OldName.Split( ' ' )[0];
+		if ( !callsign.StartsWith( "K-" ) ) callsign = $"K-{NextFree()}";
+		request.Name = $"{callsign} {request.Typed}";
+	}
+
+	public string NameHint => "Type a nickname: your callsign is given to you.";
+	public string PreviewName( string typed, string currentName ) => $"K-### {typed}";
+}
+```
+
+`NameRequest` has the `SteamId` and `LifeId` of the character, its
+`OldName` (empty for a new one), what was `Typed`, the `Reason` (`New`,
+`Rename`, `Admin`) and the player's `Pawn` while it plays that character
+(null on the character screen). What you set is only checked for being
+empty, over 32 characters or taken, so the name rules don't refuse your own
+format. `NormalizeName` is different: the gamemode asks it whenever a name
+is looked up, so it must give the same answer for the same name every time.
+
+On the host, `CharacterNames.All` lists every name on the server in lower
+case, archived characters' included, with whose it is (`TakenName`:
+`Name`, `SteamId`, `LifeId`): read numbers you've given out from it rather
+than keeping a list of your own. `CharacterNames.Rename( steamId, lifeId,
+name, out error, this )` renames a character, online or not; a pawn playing
+it shows the new name at once. It goes in the admin log under your addon's
+name, unless you pass `quiet: true` for a name that follows from something
+already logged (a new prefix after a promotion). Renames by addons skip
+`AssignName`, and every naming fires `IServerEvents.OnCharacterNamed`.
 
 Downed players can be brought back by code: `pawn.ReviveInPlace( 0.5f )`
 (where they lie, at half health; `IPawnEvents.OnRevived` hears it),

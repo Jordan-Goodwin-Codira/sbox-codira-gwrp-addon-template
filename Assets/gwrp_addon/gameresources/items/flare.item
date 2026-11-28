@@ -1,0 +1,14 @@
+{
+  "Id": "flare",
+  "DisplayName": "Flare",
+  "Description": "A hand flare. Use it to light one where you aim; press Use on a burning flare to stamp it out.",
+  "ModelPath": "models/dev/sphere.vmdl",
+  "ModelScale": 0.2,
+  "Weight": 0.3,
+  "MaxStack": 5,
+  "Kind": "Addon",
+  "Behaviour": "flares.flare",
+  "UseCooldownSeconds": 1,
+  "UseRange": 400,
+  "ConsumeOnUse": true
+}

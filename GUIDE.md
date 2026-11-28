@@ -119,7 +119,10 @@ all of it. Known limits:
 - **Names that compile but throw when they run**: `Application`,
   `StringComparer`, `Convert`, `TimeSpan`, `Environment` and `Array.Empty`
   ("Name 'Application' is unavailable in this script module"). For "is this
-  a dedicated server" use `Networking.IsDedicatedServer`; for a set or
+  machine a dedicated server" use `Networking.IsHost &&
+  Networking.IsDedicatedServer`: `Networking.IsDedicatedServer` alone is also
+  true on every player's machine connected to a dedicated server, so code
+  that skips effects with it draws nothing for those players. For a set or
   dictionary that ignores case, use a plain one and add and look up keys
   with `ToLowerInvariant()`; keep times as seconds in a `float`.
 - **With `[Sync]` or `[Rpc]` in a file, properties start plain.** In a file
@@ -1678,7 +1681,7 @@ public sealed class DemoBarrel : Component
 		if ( _shown < 0 ) _shown = Blasts;   // just arrived: don't replay old ones
 		if ( Blasts == _shown ) return;
 		_shown = Blasts;
-		if ( Networking.IsDedicatedServer ) return;
+		if ( Networking.IsHost && Networking.IsDedicatedServer ) return;
 
 		SWRP.Explosion.Spawn( WorldPosition, 0.6f, 40f, 0f, pieces: 0 );
 		SWRP.Explosion.Scorch( WorldPosition, 220f );
@@ -1783,7 +1786,7 @@ public sealed class CampCampfire : Component
 
 	protected override void OnStart()
 	{
-		if ( Networking.IsDedicatedServer ) return;
+		if ( Networking.IsHost && Networking.IsDedicatedServer ) return;
 		var go = SWRP.VehicleFx.Object( "Campfire flames", WorldPosition );
 		var fx = SWRP.VehicleFx.Particles( go, SWRP.VehicleFx.Flames, 24, additive: false, loopsPerSecond: 0.45f );
 		fx.Lifetime = SWRP.VehicleFx.Range( 0.9f, 1.5f );
